@@ -1,0 +1,30 @@
+--- a/osdep/BSDEthernetTap.cpp
++++ b/osdep/BSDEthernetTap.cpp
+@@ -496,9 +496,15 @@
+ 			r = 0;
+ 
+ 			for (;;) {
++				FD_ZERO(&readfds);
+ 				FD_SET(_shutdownSignalPipe[0], &readfds);
+ 				FD_SET(_fd, &readfds);
+-				select(nfds, &readfds, &nullfds, &nullfds, (struct timeval*)0);
++				int sel = (int)select(nfds, &readfds, &nullfds, &nullfds, (struct timeval*)0);
++				if (sel < 0) {
++					if (errno == EINTR)
++						continue;
++					break;
++				}
+ 
+ 				if (FD_ISSET(_shutdownSignalPipe[0], &readfds))	  // writes to shutdown pipe terminate thread
+ 					break;
+--- a/one.cpp
++++ b/one.cpp
+@@ -2339,6 +2339,8 @@
+ 			_Exit(0);	// forked
+ 						// else p == 0, so we are daemonized
+ 
++		::setsid();
++
+ 		prometheus::simpleapi::saver.restart();
+ 	}
+ #endif	 // __UNIX_LIKE__
